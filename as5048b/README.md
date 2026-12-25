@@ -91,6 +91,12 @@ The B version has I²C and PWM. SPI exists only on the AS5048A, so the SPI names
 - With a 5V supply the datasheet requires 10 µF on `3.3V`, but the board has 2.2 µF. If the angle is noisy, add 10 µF between `3.3V` and GND.
 - For PWM only, still connect A1 and A2 to GND and pull SDA and SCL up, so that no input floats *(inferred)*.
 
+### LCD 1602 with I²C backpack
+
+The LCD shares the bus with the sensor: SDA to SDA, SCL to SCL, VCC to 5V, GND to GND. Its address is usually `0x27` or `0x3F`, so it does not conflict with the sensor at `0x40`. The sketch finds the address itself and shows 0-360° as a bar on both lines, in 80 pixel columns.
+
+This wiring is for a 5V MCU. Many backpacks pull SDA and SCL up to their VCC, so a 5V LCD must not share the bus directly with a 3.3V MCU or a 3.3V sensor supply.
+
 ## I²C
 
 The microcontroller is the master: it asks, the sensor answers. The address is `0x40` with A1 and A2 low. The sensor supports 100 kHz, 400 kHz and high-speed mode up to 3.4 MHz.
