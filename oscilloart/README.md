@@ -12,6 +12,7 @@ Each sketch is a folder in `src/` with its own environment in `platformio.ini`. 
 |---|---|
 | `phrase` (default) | "MERRY CHRISTMAS, ION WATER", letter by letter |
 | `cube` | 3D wireframe cube that turns with a magnet (needs the AS5048B) |
+| `flipbook` | "LO AND BEHOLD" and the digits 0 to 9, chosen by the magnet (needs the AS5048B) |
 | `test-image` | Square and circle, to set up the oscilloscope |
 
 From the repo root:
@@ -27,7 +28,7 @@ To add a sketch, create `src/<name>/main.cpp` and add this to `platformio.ini`:
 build_src_filter = +<<name>/>
 ```
 
-Shared code: `lib/Scope` draws, `lib/AngleSensor` reads the AS5048B.
+Shared code: `lib/Scope` draws, `lib/Glyphs` has the letters and digits, `lib/AngleSensor` reads the AS5048B.
 
 ## Wiring
 
@@ -37,7 +38,7 @@ Shared code: `lib/Scope` draws, `lib/AngleSensor` reads the AS5048B.
 | GPIO26 (A0) | Channel 2, Y |
 | GND | Ground of both probes |
 
-Only for `cube`, the AS5048B board (see `../as5048b`):
+Only for `cube` and `flipbook`, the AS5048B board (see `../as5048b`):
 
 | ESP32 | AS5048B board |
 |---|---|
@@ -67,7 +68,7 @@ X seems to change slightly before Y, so a jump can leave a dot at (new x, old y)
 
 ## phrase
 
-The text appears letter by letter, stays for a moment and starts again. The text is in `ROWS`, the letter shapes are in `GLYPHS`. Letters that are not in `GLYPHS` are not drawn.
+The text appears letter by letter, stays for a moment and starts again. The text is in `ROWS`, the letter shapes are in `GLYPHS` in `lib/Glyphs`. Letters that are not in `GLYPHS` are not drawn.
 
 ## cube
 
@@ -77,6 +78,12 @@ A face is visible if its normal points to the viewer. An edge is drawn if at lea
 
 One frame needs about 8.5 ms of calculation, out of 20 ms.
 
+## flipbook
+
+One turn of the magnet is split into equal parts, one for each frame in `FRAMES`. The frames are unrelated, nothing is calculated between them. Turned backwards, it is a countdown that ends with "LO AND BEHOLD".
+
+The frame changes only when the angle is 1° past a border, so that sensor noise (about 0.2°) does not make it flicker.
+
 ## test-image
 
 A square with a circle inside, and a short diagonal mark at the top left. If the mark is at the bottom right, X and Y are swapped: swap the probes.
@@ -85,7 +92,6 @@ A square with a circle inside, and a short diagonal mark at the top left. If the
 
 The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) can control any scene: each frame is `drawScene(t)`.
 
-- **Unrelated frames (flipbook)**: store N drawings and show number `floor(t / 360 * N)`. Change the drawing only after the angle is about 1° past the border, so that sensor noise does not make it flicker.
 - **Blinking eye**: only the upper lid depends on `t`. Cut off the part of the iris above the lid, because lines cannot hide other lines.
 
 The scene should look the same at 0° and 360°, or it jumps there.
