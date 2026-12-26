@@ -2,6 +2,10 @@
 
 Vector drawing on an oscilloscope in X-Y mode, with the two built-in 8-bit DACs of an ESP32.
 
+![The setup with "LO AND BEHOLD" on the oscilloscope, and close-ups of the digits, the growing tree and the turning cube](assets/gallery.jpg)
+
+A knob with a magnet controls the picture. Left: the setup. Right: frames of `flipbook`, `tree` and `cube`.
+
 Board: SparkFun Thing Plus C with an ESP32-WROOM module. The ESP32-S3, C3 and C6 have no DAC.
 
 ## Sketches
