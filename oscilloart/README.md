@@ -11,6 +11,7 @@ Each sketch is a folder in `src/` with its own environment in `platformio.ini`. 
 | Environment | Picture |
 |---|---|
 | `phrase` (default) | "MERRY CHRISTMAS, ION WATER", letter by letter |
+| `cube` | 3D wireframe cube that turns with a magnet (needs the AS5048B) |
 | `test-image` | Square and circle, to set up the oscilloscope |
 
 From the repo root:
@@ -26,7 +27,7 @@ To add a sketch, create `src/<name>/main.cpp` and add this to `platformio.ini`:
 build_src_filter = +<<name>/>
 ```
 
-The shared drawing code is in `lib/Scope`.
+Shared code: `lib/Scope` draws, `lib/AngleSensor` reads the AS5048B.
 
 ## Wiring
 
@@ -35,6 +36,17 @@ The shared drawing code is in `lib/Scope`.
 | GPIO25 (A1) | Channel 1, X |
 | GPIO26 (A0) | Channel 2, Y |
 | GND | Ground of both probes |
+
+Only for `cube`, the AS5048B board (see `../as5048b`):
+
+| ESP32 | AS5048B board |
+|---|---|
+| 3V3 | 5V and 3.3V, joined |
+| GND | GND, A1, A2 |
+| GPIO21 (SDA) | SDA, 4.7 kΩ pull-up to 3V3 |
+| GPIO22 (SCL) | SCL, 4.7 kΩ pull-up to 3V3 |
+
+Never connect the sensor or its pull-ups to 5V here: the ESP32 pins are not 5V tolerant.
 
 ## Oscilloscope
 
@@ -57,15 +69,22 @@ X seems to change slightly before Y, so a jump can leave a dot at (new x, old y)
 
 The text appears letter by letter, stays for a moment and starts again. The text is in `ROWS`, the letter shapes are in `GLYPHS`. Letters that are not in `GLYPHS` are not drawn.
 
+## cube
+
+One turn of the magnet is one turn of the cube around its vertical axis. The cube is tilted by 25°, so the top is visible.
+
+A face is visible if its normal points to the viewer. An edge is drawn if at least one of its two faces is visible. The beam goes along each visible edge there and back, so it never jumps and all edges are equally bright.
+
+One frame needs about 8.5 ms of calculation, out of 20 ms.
+
 ## test-image
 
 A square with a circle inside, and a short diagonal mark at the top left. If the mark is at the bottom right, X and Y are swapped: swap the probes.
 
 ## Ideas
 
-The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) controls the scene: each frame is `drawScene(t)`.
+The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) can control any scene: each frame is `drawScene(t)`.
 
-- **Cube**: a 3D cube that turns with the magnet.
 - **Unrelated frames (flipbook)**: store N drawings and show number `floor(t / 360 * N)`. Change the drawing only after the angle is about 1° past the border, so that sensor noise does not make it flicker.
 - **Blinking eye**: only the upper lid depends on `t`. Cut off the part of the iris above the lid, because lines cannot hide other lines.
 
