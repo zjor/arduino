@@ -114,3 +114,29 @@ The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) can control any 
 - **Blinking eye**: only the upper lid depends on `t`. Cut off the part of the iris above the lid, because lines cannot hide other lines.
 
 The scene should look the same at 0° and 360°, or it jumps there.
+
+### Change the picture without flashing
+
+Today every new text or picture needs a new firmware. The goal: flash once, then send pictures over WiFi. Status: idea, not started.
+
+1. **Text.** The ESP32 runs a web server with a page: type a text, press "Show". The text is saved in flash memory, so it is still there after a restart. Needs the missing glyphs: F G J K P Q U V X Z.
+2. **Slides.** Upload several slides, written as simple commands, and switch between them with a second knob, a rotary encoder with clicks. The magnet knob still controls the animation inside a slide.
+3. **Language.** Slides get variables and repetition, so a slide is a function of `a` (angle of the magnet) and `t` (time). The ESP32 interprets it for each frame.
+
+Steps 2 and 3 can use the same format: a slide is a program without variables. An example, the syntax is not decided:
+
+```
+text 20 200 "HELLO"
+circle 128 128 60
+line 128 128 128+60*cos(a) 128+60*sin(a)
+repeat i 12
+  circle 128+90*cos(a+i*30) 128+90*sin(a+i*30) 8
+end
+```
+
+To check or decide:
+
+- **Time**: a frame has 20 ms, and `gears` already needs up to 12 ms. Parse the program once, when it arrives, and only calculate the numbers in each frame.
+- **WiFi and drawing together**: does the picture stay steady while the ESP32 uses WiFi? Test this first, before the web page. The main risk is electrical: WiFi takes short pulses of current, and the DAC output depends on the supply voltage. Run the web server in a task on core 0, not in `loop()`.
+- **WiFi access**: the ESP32 can make its own network (no password in the code), or join the home network.
+- **Errors**: if a program is wrong, keep the last picture and show the error on the web page.
