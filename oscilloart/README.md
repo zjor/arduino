@@ -18,6 +18,7 @@ Each sketch is a folder in `src/` with its own environment in `platformio.ini`. 
 | `cube` | 3D wireframe cube that turns with a magnet (needs the AS5048B) |
 | `flipbook` | "LO AND BEHOLD" and the digits 0 to 9, chosen by the magnet (needs the AS5048B) |
 | `tree` | L-system tree that grows and waves with the magnet (needs the AS5048B) |
+| `gears` | Three meshed gears of different sizes, turned by the magnet (needs the AS5048B) |
 | `test-image` | Square and circle, to set up the oscilloscope |
 
 From the repo root:
@@ -43,7 +44,7 @@ Shared code: `lib/Scope` draws, `lib/Glyphs` has the letters and digits, `lib/An
 | GPIO26 (A0) | Channel 2, Y |
 | GND | Ground of both probes |
 
-Only for `cube`, `flipbook` and `tree`, the AS5048B board (see `../as5048b`):
+Only for `cube`, `flipbook`, `tree` and `gears`, the AS5048B board (see `../as5048b`):
 
 | ESP32 | AS5048B board |
 |---|---|
@@ -95,6 +96,12 @@ An L-system with the rule `X -> F[+X][-X]`: draw a branch, then start two smalle
 
 - **Growth**: the depth goes from 1 to 5 in the first half of the turn and back to 1 in the second half, so nothing jumps at 0°. The depth is not a whole number, so new branches grow out of the tips.
 - **Wave**: the angles between branches change by a small sine, three waves per turn. Each level is a little later than its parent, so the wave moves to the tips.
+
+## gears
+
+The magnet turns the big gear, which turns the middle one, which turns the small one. They have 24, 12 and 8 teeth, so one turn of the magnet gives 1, 2 and 3 turns. These are whole numbers, so nothing jumps at 0°.
+
+The beam draws all three gears in one path: where two gears touch, it goes over to the next gear, draws it and comes back. Spokes are drawn there and back.
 
 ## test-image
 
