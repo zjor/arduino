@@ -9,6 +9,10 @@ This repo is a collection of my Arduino-based projects
 - [The Snake Game](https://github.com/zjor/arduino/tree/master/snake)
 - [Controlling two arduino slaves over SPI](/spi-two-arduino-slaves)
 
+## Inventory
+
+Boards and parts, with pinouts: [inventory](inventory/README.md)
+
 ## Plans
 
 - Sound processing

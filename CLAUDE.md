@@ -13,6 +13,8 @@ Two kinds of firmware project:
 
 Some projects also have a host-side companion: a Svelte or Node UI, Processing/Java (Maven), or an Android app (Gradle).
 
+`inventory/` holds one Markdown file per physical board or part (specs, ASCII top view, pinout). Check it before choosing pins.
+
 ## Commands
 
 PlatformIO, from the repo root (or `cd` into the project and drop `-d`):
