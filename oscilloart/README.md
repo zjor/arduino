@@ -19,6 +19,7 @@ Each sketch is a folder in `src/` with its own environment in `platformio.ini`. 
 | `flipbook` | "LO AND BEHOLD" and the digits 0 to 9, chosen by the magnet (needs the AS5048B) |
 | `tree` | L-system tree that grows and waves with the magnet (needs the AS5048B) |
 | `gears` | Three meshed gears of different sizes, turned by the magnet (needs the AS5048B) |
+| `terminal` | The text that you type on a web page, over WiFi |
 | `test-image` | Square and circle, to set up the oscilloscope |
 
 From the repo root:
@@ -103,27 +104,60 @@ The magnet turns the big gear, which turns the middle one, which turns the small
 
 The beam draws all three gears in one path: where two gears touch, it goes over to the next gear, draws it and comes back. Spokes are drawn there and back.
 
+## terminal
+
+Type on a web page and the text appears on the oscilloscope: 3 rows of 10 characters, A to Z, 0 to 9 and `. , ! ? - :`.
+
+1. Copy `src/terminal/credentials.h.template` to `credentials.h` and fill in the WiFi name and password (a 2.4 GHz network).
+2. Flash `terminal`. The oscilloscope shows `WIFI...`, then `READY` and the IP address. `NO WIFI` means that it cannot connect and keeps trying.
+3. Open `http://<IP address>/` on a computer in the same network.
+
+In `LIVE` mode every key is sent at once, in `SEND` mode the text is sent with `TRANSMIT`. Space, Backspace, Enter and the arrow keys move the cursor. The text is not saved over a restart.
+
+The page is `src/terminal/index.html`. PlatformIO embeds it in the firmware, so flash again after a change. The page loads the letter shapes from the board (`MILITARY_FONT` in `lib/Glyphs`). The web server runs on core 0, the drawing on core 1.
+
+The design is in `docs/specs/2027-01-01-terminal-design.md`.
+
 ## test-image
 
 A square with a circle inside, and a short diagonal mark at the top left. If the mark is at the bottom right, X and Y are swapped: swap the probes.
 
 ## Ideas
 
-The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) can control any scene: each frame is `drawScene(t)`.
+✅ done, ⬜ not started
 
-- **Blinking eye**: only the upper lid depends on `t`. Cut off the part of the iris above the lid, because lines cannot hide other lines.
+### Pictures controlled by the magnet
 
-The scene should look the same at 0° and 360°, or it jumps there.
+The angle `t` of an AS5048B magnetic encoder (see `../as5048b`) can control any scene: each frame is `drawScene(t)`. The scene should look the same at 0° and 360°, or it jumps there.
+
+| | Idea | Notes |
+|---|---|---|
+| ✅ | **Cube**: a 3D cube that turns with the magnet | Sketch `cube` |
+| ✅ | **Flipbook**: unrelated frames, chosen by the angle | Sketch `flipbook` |
+| ⬜ | **Blinking eye**: only the upper lid depends on `t` | Cut off the part of the iris above the lid, because lines cannot hide other lines |
+
+### Sound and games
+
+| | Idea | Notes |
+|---|---|---|
+| ⬜ | **Microphone**: show the sound as a spectrum | The ESP32 calculates the spectrum (FFT). Use a digital I2S microphone on I2S1, because the built-in DACs use I2S0 |
+| ⬜ | **Game with the magnet knob**: move only left and right | For example Pong or Breakout. Needs no new hardware. Tetris also works, if a button turns the piece |
+| ⬜ | **Joystick**: two-dimensional games | For example Tetris or Asteroids. An analog joystick needs pins of ADC1 (GPIO32 to 39), because ADC2 does not work together with WiFi |
 
 ### Change the picture without flashing
 
-Today every new text or picture needs a new firmware. The goal: flash once, then send pictures over WiFi. Status: idea, not started.
+Flash once, then send pictures over WiFi.
 
-1. **Text.** The ESP32 runs a web server with a page: type a text, press "Show". The text is saved in flash memory, so it is still there after a restart. Needs the missing glyphs: F G J K P Q U V X Z.
-2. **Slides.** Upload several slides, written as simple commands, and switch between them with a second knob, a rotary encoder with clicks. The magnet knob still controls the animation inside a slide.
-3. **Language.** Slides get variables and repetition, so a slide is a function of `a` (angle of the magnet) and `t` (time). The ESP32 interprets it for each frame.
+| | Idea | Notes |
+|---|---|---|
+| ✅ | **Text**: type on a web page that the ESP32 serves | Sketch `terminal` |
+| ✅ | **All letters**: A to Z, 0 to 9 and `. , ! ? - :` | `MILITARY_FONT` in `lib/Glyphs` |
+| ⬜ | **Keep the text** after a restart | Save it in flash memory |
+| ⬜ | **Slides**: upload several slides, written as simple commands | Same format as the language below, but without variables |
+| ⬜ | **Second knob**: switch between slides | A rotary encoder with clicks. The magnet knob still controls the animation inside a slide |
+| ⬜ | **Language**: slides with variables and repetition | A slide is a function of `a` (angle of the magnet) and `t` (time). The ESP32 interprets it for each frame |
 
-Steps 2 and 3 can use the same format: a slide is a program without variables. An example, the syntax is not decided:
+An example of a slide, the syntax is not decided:
 
 ```
 text 20 200 "HELLO"
@@ -136,7 +170,21 @@ end
 
 To check or decide:
 
-- **Time**: a frame has 20 ms, and `gears` already needs up to 12 ms. Parse the program once, when it arrives, and only calculate the numbers in each frame.
-- **WiFi and drawing together**: does the picture stay steady while the ESP32 uses WiFi? Test this first, before the web page. The main risk is electrical: WiFi takes short pulses of current, and the DAC output depends on the supply voltage. Run the web server in a task on core 0, not in `loop()`.
-- **WiFi access**: the ESP32 can make its own network (no password in the code), or join the home network.
-- **Errors**: if a program is wrong, keep the last picture and show the error on the web page.
+| | Question | Answer or plan |
+|---|---|---|
+| ✅ | Does the picture stay steady while the ESP32 uses WiFi? | Yes, tested with `terminal`. The web server runs in a task on core 0, not in `loop()` |
+| ✅ | Own network or home network? | `terminal` joins the home network, the password is in a file that git ignores |
+| ⬜ | Is there enough time to interpret a slide? | A frame has 20 ms, and `gears` already needs up to 12 ms. Parse the program once, when it arrives, and only calculate the numbers in each frame |
+| ⬜ | What happens if a program is wrong? | Keep the last picture and show the error on the web page |
+
+### The final goal: a kit
+
+A board to take to a maker fair: switch it on, connect it to any oscilloscope, and it draws. Later it can be sold as a kit. This is where the project ends.
+
+| | Idea | Notes |
+|---|---|---|
+| ⬜ | **External DAC** instead of the two built-in ones | More than 8 bits gives finer lines, X and Y can change at the same moment, which should remove the dots of jumps, and the board can use other chips than the first ESP32 |
+| ⬜ | **Bigger signal**: -5 V to +5 V | Fills the screen without changing the scale much. Needs an amplifier and a negative supply voltage |
+| ⬜ | **PCB** with the ESP32, the DAC, the amplifier, the knob, the joystick and the microphone | Two BNC connectors for X and Y. First test every part on a breadboard |
+| ⬜ | **Demo mode**: starts alone and shows all scenes | No WiFi needed at a fair |
+| ⬜ | **Kit**: parts, assembly guide, price | After the PCB works |

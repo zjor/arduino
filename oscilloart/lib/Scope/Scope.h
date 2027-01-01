@@ -16,7 +16,7 @@ class Scope {
  public:
   static const uint32_t POINT_RATE = 100000;  // points per second
   static const size_t FRAME_POINTS = 2000;    // 50 frames per second
-  static const size_t MAX_LINES = 320;        // more lines are ignored
+  static const size_t MAX_LINES = 660;        // more lines are ignored
 
   void begin();
 

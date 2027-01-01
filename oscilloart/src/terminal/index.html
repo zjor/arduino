@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>oscilloart terminal</title>
+<style>
+  :root { --green: #63ff9d; --dim: #1d5a37; --line: #2a7a4b; --back: #030806; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--back); color: var(--green); }
+  /* The height of the screen limits the width too, so that all rows are visible */
+  main { width: min(92vw, 150vh); display: grid; gap: 3vmin; }
+  #cells { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .7vmin; }
+  .cell { aspect-ratio: 5 / 8; display: grid; place-items: center; border-bottom: 2px solid var(--dim); cursor: text; }
+  .cell svg { width: 62%; height: 76%; overflow: visible; }
+  .cell path { fill: none; stroke: currentColor; stroke-width: .42; stroke-linecap: round; stroke-linejoin: round; }
+  .cell.cursor { background: var(--green); border-color: var(--green); color: var(--back); }
+  #bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font: 600 15px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; }
+  button { font: inherit; letter-spacing: inherit; padding: 10px 18px; cursor: pointer; background: none; color: var(--green); border: 1px solid var(--line); }
+  button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  button[aria-pressed=true], #transmit:enabled { background: var(--green); color: var(--back); }
+  button:disabled { opacity: .35; cursor: default; }
+  #link { margin: 0 auto; }
+</style>
+</head>
+<body>
+<main>
+  <div id="cells" role="group" aria-label="Message, 3 rows of 10 characters"></div>
+  <div id="bar">
+    <button id="live" aria-pressed="true">LIVE</button>
+    <button id="send" aria-pressed="false">SEND</button>
+    <span id="link" role="status">NO LINK</span>
+    <button id="clear">CLEAR</button>
+    <button id="transmit" disabled>TRANSMIT</button>
+  </div>
+</main>
+<script>
+const COLUMNS = 10, CELLS = 30, LAST = CELLS - 1;
+const $ = id => document.getElementById(id);
+
+let font = {};               // character -> path, see lib/Glyphs
+let text = Array(CELLS).fill(" ");
+let sent = null;             // the text that the board has, null if not known
+let cursor = 0;
+let live = true;
+let socket = null;           // only while it is open
+
+const cells = text.map((_, i) => {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  cell.addEventListener("click", () => { cursor = i; update(); });
+  $("cells").append(cell);
+  return cell;
+});
+
+// "xy" grid points, y goes up. A space draws a line, a slash jumps.
+function shape(character) {
+  const path = font[character];
+  if (!path) return "";
+  const d = path.split("/").map(stroke =>
+    "M" + stroke.split(" ").map(p => p[0] + " " + (8 - p[1])).join("L")).join("");
+  return `<svg viewBox="0 0 4 8"><path d="${d}"/></svg>`;
+}
+
+function transmit() {
+  if (!socket) return;
+  sent = text.join("");
+  socket.send(sent);
+}
+
+// Call it after every change
+function update() {
+  if (live && text.join("") !== sent) transmit();
+  cells.forEach((cell, i) => {
+    if (cell.dataset.character !== text[i]) {
+      cell.dataset.character = text[i];
+      cell.innerHTML = shape(text[i]);
+    }
+    cell.classList.toggle("cursor", i === cursor);
+  });
+  $("live").setAttribute("aria-pressed", live);
+  $("send").setAttribute("aria-pressed", !live);
+  $("transmit").disabled = live || !socket || text.join("") === sent;
+  $("link").textContent = socket ? "" : "NO LINK";
+}
+
+function backspace() {
+  // In the last cell the cursor cannot move on, so it can be on the last character
+  if (cursor > 0 && !(cursor === LAST && text[LAST] !== " ")) cursor--;
+  text[cursor] = " ";
+}
+
+function press(key) {
+  const row = Math.floor(cursor / COLUMNS);
+  if (key === "Backspace") backspace();
+  else if (key === "Enter") { if (row < 2) cursor = (row + 1) * COLUMNS; }
+  else if (key === "ArrowLeft") cursor = Math.max(0, cursor - 1);
+  else if (key === "ArrowRight") cursor = Math.min(LAST, cursor + 1);
+  else if (key === "ArrowUp") { if (row > 0) cursor -= COLUMNS; }
+  else if (key === "ArrowDown") { if (row < 2) cursor += COLUMNS; }
+  else {
+    const character = key.toUpperCase();
+    if (character !== " " && !Object.hasOwn(font, character)) return false;
+    text[cursor] = character;
+    cursor = Math.min(LAST, cursor + 1);
+  }
+  return true;
+}
+
+document.addEventListener("keydown", event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  // A button that was reached with Tab keeps its own keys
+  if (event.target.tagName === "BUTTON" && (event.key === "Enter" || event.key === " ")) return;
+  if (press(event.key)) {
+    event.preventDefault();
+    update();
+  }
+});
+
+// A click on a button must not take the keyboard away from the cells
+$("bar").addEventListener("mousedown", event => event.preventDefault());
+$("live").onclick = () => { live = true; update(); };
+$("send").onclick = () => { live = false; update(); };
+$("clear").onclick = () => { text.fill(" "); cursor = 0; update(); };
+$("transmit").onclick = () => { transmit(); update(); };
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function load(path) {
+  const response = await fetch(path, { signal: AbortSignal.timeout(3000) });
+  if (!response.ok) throw new Error(path + ": " + response.status);
+  return response;
+}
+
+// Stays here while the connection works
+async function connection() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  try {
+    const closed = new Promise((_, reject) => { ws.onclose = ws.onerror = () => reject(new Error("closed")); });
+    await Promise.race([new Promise(resolve => { ws.onopen = resolve; }), closed, wait(3000).then(() => { throw new Error("timeout"); })]);
+    socket = ws;
+    update();
+    // A board without power does not close the connection, so ask it regularly
+    for (;;) {
+      await Promise.race([wait(2000), closed]);
+      await Promise.race([load("/text"), closed]);
+    }
+  } finally {
+    ws.onclose = ws.onerror = null;
+    ws.close();
+    socket = null;
+    sent = null;  // the board may have restarted, so send the text again
+    update();
+  }
+}
+
+async function run() {
+  for (;;) {
+    try {
+      font = await (await load("/font")).json();
+      sent = await (await load("/text")).text();
+      text = [...sent];
+      break;
+    } catch { await wait(1000); }
+  }
+  for (;;) {
+    try { await connection(); } catch { await wait(1000); }
+  }
+}
+
+update();
+run();
+</script>
+</body>
+</html>
